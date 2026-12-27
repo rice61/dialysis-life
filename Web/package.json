@@ -1,1 +1,1 @@
-{"name": "dialysis-life-web", "version": "0.4.1", "private": true, "scripts": {"dev": "python3 serve.py", "test": "node --test ../tests/web/game.test.cjs ../tests/web/ui.test.cjs ../tests/web/character_cpu.test.cjs"}}
+{"name": "dialysis-life-web", "version": "0.4.2", "private": true, "scripts": {"dev": "python3 serve.py", "test": "node --test ../tests/web/game.test.cjs ../tests/web/ui.test.cjs ../tests/web/character_cpu.test.cjs"}}

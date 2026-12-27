@@ -1,6 +1,26 @@
 "use strict";
 const G=DialysisGame, $=id=>document.getElementById(id), key="dialysis-life-web-v1";
-let saved;try{saved=localStorage.getItem(key)}catch{}let restored=saved?G.restore(saved):{state:G.initial(),actions:[],error:false};
+const backupKey = key + "-backup";
+let restored = {state:G.initial(), actions:[], error:false};
+let saveStatus = "";
+try {
+ const saved = localStorage.getItem(key);
+ const backup = saved !== null ? localStorage.getItem(backupKey) : null;
+ if (saved !== null) {
+  restored = G.restore(saved);
+  if (restored.error) {
+   const previous = G.restore(backup);
+   if (previous.error) {
+    saveStatus = "目前與備份存檔都無法讀取，已開啟新遊戲。";
+   } else {
+    restored = previous;
+    saveStatus = "目前存檔損毀，已載入上一份備份。";
+   }
+  }
+ }
+} catch {
+ saveStatus = "目前無法讀取本機儲存，可使用匯出存檔保留進度。";
+}
 let s=restored.state, actions=restored.actions, selected=0, camera=0, patient="P01",staff="N01";
 const cast=[
  {name:"林小禾",detail:"喜歡音樂與散步。"},
@@ -30,7 +50,75 @@ const storyPrompts=[
  "又過了一週。小禾看向窗外，想把這段時間的心情留給未來的自己。"
 ];
 const storyResponses={music:"喜歡的旋律陪小禾度過了一段自在的時間。",friend:"聊天讓小禾有機會分享自己的近況，也聽見朋友的故事。",quiet:"小禾留了一點獨處時間，不必急著為每一刻安排事情。"};
-function perform(a){try{const n=G.step(s,a);s=n;actions.push(a);try{localStorage.setItem(key,JSON.stringify({v:1,actions}))}catch{$("message").textContent="本次無法儲存，請保持頁面開啟";render();return}$("message").textContent="已記錄";render()}catch(e){$("message").textContent=e.message}}
+function persistSave(nextActions, previousActions) {
+ localStorage.setItem(backupKey, G.encodeSave(previousActions));
+ localStorage.setItem(key, G.encodeSave(nextActions));
+}
+function perform(action) {
+ try {
+  if (actions.length >= G.maxSaveActions) throw Error("存檔已達操作筆數上限，請先匯出存檔。");
+  const nextState = G.step(s, action);
+  const nextActions = [...actions, action];
+  try {
+   persistSave(nextActions, actions);
+   $("message").textContent = "已記錄";
+  } catch {
+   $("message").textContent = "本機儲存失敗，請先匯出存檔再關閉頁面。";
+  }
+  s = nextState;
+  actions = nextActions;
+  render();
+ } catch (error) {
+  $("message").textContent = error.message;
+ }
+}
+function exportSave() {
+ let url;
+ try {
+  url = URL.createObjectURL(new Blob([G.encodeSave(actions)], {type:"application/json"}));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "dialysis-life-save-v1.json";
+  document.body.append(link);
+  try { link.click(); } finally { link.remove(); }
+  $("saveStatus").textContent = "已送出存檔下載。";
+ } catch {
+  $("saveStatus").textContent = "無法下載存檔，請保持頁面開啟。";
+ } finally {
+  if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
+ }
+}
+async function importSave() {
+ const input = $("saveFile");
+ const file = input.files?.[0];
+ input.value = "";
+ if (!file) return;
+ input.disabled = true;
+ $("importSave").disabled = true;
+ try {
+  if (file.size > G.maxSaveBytes) {
+   $("saveStatus").textContent = "檔案超過 512 KB，原有進度已保留。";
+   return;
+  }
+  const imported = G.restore(await file.text());
+  if (imported.error) {
+   $("saveStatus").textContent = "無法讀取這份存檔，原有進度已保留。";
+   return;
+  }
+  if (!confirm("要將本機遊戲進度換成這份存檔嗎？目前進度會先備份。")) return;
+  persistSave(imported.actions, actions);
+  s = imported.state;
+  actions = imported.actions;
+  selected = 0;
+  $("saveStatus").textContent = "已載入存檔。";
+  render();
+ } catch {
+  $("saveStatus").textContent = "匯入未完成，原有進度已保留。";
+ } finally {
+  input.disabled = false;
+  $("importSave").disabled = false;
+ }
+}
 function button(label,fn,cls){let b=document.createElement("button");b.textContent=label;b.onclick=fn;if(cls)b.className=cls;return b}
 function text(tag,value,cls){let e=document.createElement(tag);e.textContent=value;if(cls)e.className=cls;return e}
 function select(label,options,value,change){let l=text("label",label),e=document.createElement("select");options.forEach(([v,t])=>{let o=document.createElement("option");o.value=v;o.textContent=t;e.append(o)});e.value=value;e.onchange=()=>change(e.value);l.append(e);return l}
@@ -154,4 +242,24 @@ function draw(){
 canvas.addEventListener("click",e=>{if(s.mode==="patient")return;let v=visualViews[camera];if(!v)return;let r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*canvas.width,y=(e.clientY-r.top)/r.height*canvas.height;let i=v.anchors.findIndex(([u,w])=>Math.hypot(u*canvas.width-x,w*canvas.height-y)<40);if(i>=0){selected=i;render()}});
 document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>perform({type:"mode",mode:b.dataset.mode}));
 $("rotate").onclick=()=>{camera=1-camera;draw()};$("finish").onclick=()=>perform({type:"finish"});$("next").onclick=()=>perform({type:"next"});
-$("reset").onclick=()=>{if(confirm("確定重新開始？會清除本機遊戲進度。")){s=G.initial();actions=[];try{localStorage.removeItem(key)}catch{}$("message").textContent="已重新開始";render()}};if(restored.error)$("message").textContent="存檔無法讀取，已開啟新遊戲。";render();
+$("exportSave").onclick = exportSave;
+$("importSave").onclick = () => $("saveFile").click();
+$("saveFile").onchange = importSave;
+$("reset").onclick = () => {
+ if (!confirm("確定重新開始？會清除本機遊戲進度。")) return;
+ try {
+  localStorage.removeItem(backupKey);
+  localStorage.removeItem(key);
+ } catch {
+  $("saveStatus").textContent = "無法清除本機存檔，請先匯出進度。";
+  return;
+ }
+ s = G.initial();
+ actions = [];
+ selected = 0;
+ $("message").textContent = "已重新開始";
+ $("saveStatus").textContent = "";
+ render();
+};
+$("saveStatus").textContent = saveStatus;
+render();

@@ -109,7 +109,9 @@ header h1{font-size:1.35rem}.day{font-size:.8rem;padding:7px 9px}
 <canvas id="room" width="920" height="640" aria-label="四個照護機位的原創等角場景，使用下方機位按鈕選擇"></canvas><div class="stations" id="stations"></div>
 <div class="team" id="team"><h3>晨光照護團隊（虛構角色）</h3><div class="team-grid" id="teamGrid"></div></div></section>
 <section class="panel"><h2 id="modeTitle"></h2><div id="controls"></div><div class="section"><h2>今日照護協調</h2><div id="events"></div></div><div class="section actions"><button id="finish" class="primary">結算當日</button><button id="next">下一天</button></div><div role="status" aria-live="polite" id="message" class="message"></div></section></div>
-<footer><p class="disclaimer">娛樂作品，不構成醫療建議。所有人物、機位、設備與資源皆為虛構；照護由專業 NPC 處理。僅本機存檔。</p><button id="reset">重新開始</button></footer>
+<footer><p class="disclaimer">娛樂作品，不構成醫療建議。所有人物、機位、設備與資源皆為虛構；照護由專業 NPC 處理。僅本機存檔。</p><div class="actions" aria-label="本機存檔">
+<button id="exportSave">匯出存檔</button><button id="importSave">匯入存檔</button><input id="saveFile" type="file" accept=".json,application/json" hidden>
+<button id="reset">重新開始</button></div><p id="saveStatus" class="message" role="status" aria-live="polite"></p></footer>
 </main>
 <script src="game.js"></script><script src="assets/clinic-views.js"></script><script src="ui.js"></script>
 </body>

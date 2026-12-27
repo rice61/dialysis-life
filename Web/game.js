@@ -33,6 +33,39 @@ function step(previous,a){
  }
  return s;
 }
-function restore(raw){try{const o=JSON.parse(raw);if(o.v!==1||!Array.isArray(o.actions)||o.actions.length>500)throw Error();let s=initial();for(const a of o.actions)s=step(s,a);return {state:s,actions:o.actions,error:false}}catch{return {state:initial(),actions:[],error:true}}}
-const api={initial,step,restore,roster,active};if(typeof module!=="undefined")module.exports=api;else root.DialysisGame=api;
+const saveVersion = 1;
+const maxSaveBytes = 512 * 1024;
+const maxSaveActions = 10000;
+const actionFields = new Map([
+ ["mode", ["mode"]], ["assign", ["station", "patient", "staff"]],
+ ["story", ["choice"]], ["buy", ["count"]],
+ ["support", ["id"]], ["npc", ["id"]], ["close", ["id"]],
+ ["visit", []], ["finish", []], ["next", []]
+]);
+function encodeSave(actions) {
+ return JSON.stringify({v:saveVersion, actions});
+}
+function restore(raw) {
+ try {
+  if (typeof raw !== "string" || raw.length > maxSaveBytes) throw Error("檔案大小超過上限");
+  const save = JSON.parse(raw);
+  if (save?.v !== saveVersion || !Array.isArray(save.actions) || save.actions.length > maxSaveActions) {
+   throw Error("存檔版本、格式或操作筆數無效");
+  }
+  let state = initial();
+  const actions = [];
+  for (const entry of save.actions) {
+   const fields = actionFields.get(entry?.type);
+   if (!fields) throw Error("無效操作");
+   const action = {type:entry.type};
+   for (const field of fields) action[field] = entry[field];
+   state = step(state, action);
+   actions.push(action);
+  }
+  return {state,actions,error:false};
+ } catch {
+  return {state:initial(),actions:[],error:true};
+ }
+}
+const api={initial,step,restore,encodeSave,maxSaveBytes,maxSaveActions,roster,active};if(typeof module!=="undefined")module.exports=api;else root.DialysisGame=api;
 })(typeof globalThis!=="undefined"?globalThis:this);

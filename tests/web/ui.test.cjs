@@ -12,18 +12,34 @@ class Element {
   setAttribute(key,value){this.attributes[key]=String(value)}
   addEventListener(){}
 }
-function ui(existingSave){
+function ui(existingSave, {backup, setItemError, invalidPrimary = false, confirmImport = true} = {}){
   const ids={};
-  for (let id of ["day","credits","supplies","done","stations","controls","modeTitle","events","finish","next","message","room","rotate","reset","homeStage","sceneTitle","sceneSubtitle","team","teamGrid"])ids[id]=new Element("div");
+  for (let id of ["day","credits","supplies","done","stations","controls","modeTitle","events","finish","next","message","room","rotate","reset","exportSave","importSave","saveFile","saveStatus","homeStage","sceneTitle","sceneSubtitle","team","teamGrid"])ids[id]=new Element("div");
   const gradient={addColorStop(){}};
   const canvasContext=new Proxy({createLinearGradient(){return gradient}},{get:(obj,key)=>obj[key]??(()=>{})});
   ids.room.getContext=()=>canvasContext;ids.room.width=920;ids.room.height=640;
   const modes=["center","patient"].map(id=>{const b=new Element("button");b.dataset.mode=id;return b});
   const storage=new Map();if(existingSave)storage.set("dialysis-life-web-v1",JSON.stringify(existingSave));
+  if (invalidPrimary) storage.set("dialysis-life-web-v1", "{broken");
+  if (backup) storage.set("dialysis-life-web-v1-backup", JSON.stringify(backup));
   const fakeImage=class{constructor(){this.complete=false;this.naturalWidth=0}};
-  const context=vm.createContext({DialysisGame:Game,document:{getElementById:key=>ids[key],querySelectorAll:()=>modes,createElement:tag=>new Element(tag)},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},window:{DL_CLINIC_VIEWS:[]},Image:fakeImage,confirm:()=>true});
+  const downloads = [];
+  const blobs = new Map();
+  const body = new Element("body");
+  const createElement = tag => {
+    const element = new Element(tag);
+    if (tag === "a") {
+      element.click = () => downloads.push({name:element.download, blob:blobs.get(element.href)});
+      element.remove = () => { body.children = body.children.filter(child=>child!==element); };
+    }
+    return element;
+  };
+  const context=vm.createContext({DialysisGame:Game,Blob,URL:{
+    createObjectURL:blob=>{blobs.set("blob:test",blob);return "blob:test"},
+    revokeObjectURL:key=>blobs.delete(key)
+  },setTimeout:fn=>fn(),document:{body,getElementById:key=>ids[key],querySelectorAll:()=>modes,createElement},localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>{if(setItemError===k)throw Error("QuotaExceededError");storage.set(k,v)},removeItem:k=>storage.delete(k)},window:{DL_CLINIC_VIEWS:[]},Image:fakeImage,confirm:()=>confirmImport});
   vm.runInContext(fs.readFileSync(path.join(root,"ui.js"),"utf8"),context);
-  return {ids,modes,context,storage};
+  return {ids,modes,context,storage,downloads};
 }
 function find(element,predicate){
   if(predicate(element))return element;
@@ -64,7 +80,7 @@ test("pre-v0.3 patient action replay retains original protagonist and story choi
   assert.match(ids.events.textContent,/林小禾/);assert.match(ids.events.textContent,/陳護理師/);assert.match(ids.controls.textContent,/喜歡的旋律/);
   assert.equal(ids.homeStage.hidden,true);assert.equal(ids.room.hidden,false);
 });
-test("all five static Blender renders use explicit local paths and text-initial fallback",()=>{
+test("all five static Blender renders use explicit local paths and concept fallback",()=>{
   const {ids}=ui();
   function validate(frame,name){
     assert.equal(frame.className,"character-art");
@@ -82,4 +98,64 @@ test("all five static Blender renders use explicit local paths and text-initial 
     select(ids.controls,"患者",id);
     validate(find(ids.controls,x=>x.className==="profile").children[0],kind);
   }
+});
+
+function saveFile(raw, size = raw.length) {
+  return {size, text:async()=>raw};
+}
+async function chooseFile(ids, raw, size) {
+  ids.saveFile.files = [saveFile(raw,size)];
+  await ids.saveFile.onchange();
+}
+const originalSave = {v:1,actions:[{type:"buy",count:2}]};
+const incomingSave = {v:1,actions:[{type:"mode",mode:"patient"},{type:"story",choice:"quiet"},{type:"visit"}]};
+
+test("valid import restores progress and persists the previous save as backup", async () => {
+  const {ids,storage} = ui(originalSave);
+  await chooseFile(ids,JSON.stringify(incomingSave));
+  assert.match(ids.events.textContent,/林小禾/);
+  assert.equal(ids.saveStatus.textContent,"已載入存檔。");
+  assert.deepEqual(JSON.parse(storage.get("dialysis-life-web-v1")),incomingSave);
+  assert.deepEqual(JSON.parse(storage.get("dialysis-life-web-v1-backup")),originalSave);
+  assert.equal(ids.importSave.disabled,false);
+});
+
+test("failed, oversized and cancelled imports preserve existing progress", async () => {
+  for (const [settings, raw, size] of [
+    [{}, "{", 1],
+    [{}, JSON.stringify(incomingSave), Game.maxSaveBytes+1],
+    [{confirmImport:false}, JSON.stringify(incomingSave)],
+    [{setItemError:"dialysis-life-web-v1"}, JSON.stringify(incomingSave)]
+  ]) {
+    const {ids,storage} = ui(originalSave,settings);
+    const credits = ids.credits.textContent;
+    await chooseFile(ids,raw,size);
+    assert.deepEqual(JSON.parse(storage.get("dialysis-life-web-v1")),originalSave);
+    assert.equal(ids.credits.textContent,credits);
+    assert.equal(ids.importSave.disabled,false);
+  }
+});
+
+test("corrupt primary loads the previous save and reset removes both copies", () => {
+  const {ids,storage} = ui(null,{backup:incomingSave,invalidPrimary:true});
+  assert.match(ids.events.textContent,/林小禾/);
+  assert.match(ids.saveStatus.textContent,/已載入上一份備份/);
+  ids.reset.onclick();
+  assert.equal(storage.has("dialysis-life-web-v1"),false);
+  assert.equal(storage.has("dialysis-life-web-v1-backup"),false);
+});
+
+
+test("downloaded JSON can be imported into a separate session", async () => {
+  const before = ui(incomingSave);
+  before.ids.exportSave.onclick();
+  assert.equal(before.downloads.length,1);
+  const [download] = before.downloads;
+  assert.equal(download.name,"dialysis-life-save-v1.json");
+  assert.equal(download.blob.type,"application/json");
+  const after = ui();
+  await chooseFile(after.ids,await download.blob.text(),download.blob.size);
+  assert.deepEqual(JSON.parse(after.storage.get("dialysis-life-web-v1")),incomingSave);
+  assert.equal(after.ids.credits.textContent,before.ids.credits.textContent);
+  assert.equal(after.ids.events.textContent,before.ids.events.textContent);
 });
