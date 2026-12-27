@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+UnityProject/[Ll]ibrary/
+UnityProject/[Tt]emp/
+UnityProject/[Oo]bj/
+UnityProject/[Ll]ogs/
+UnityProject/[Uu]ser[Ss]ettings/
+UnityProject/[Bb]uild*/
+.DS_Store
+*.csproj
+*.sln
+*.user

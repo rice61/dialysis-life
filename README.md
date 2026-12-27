@@ -1,1 +1,24 @@
-# dialysis-life
+# 透析人生 | Dialysis Life — 公開開發原型
+版本：v0.4.1-public（非正式發行）。單人網頁模擬經營與敘事遊戲，所有人物、設備、場所與數值皆虛構。以玩家日常、排班、資源協調和人際支持為主；醫療專業 NPC 處理所有抽象事件。**不構成醫療建議，也不提供透析機器操作教學。**
+
+## 本機試閱
+既有 Python 3：
+```sh
+cd Web
+python3 serve.py
+```
+以 Safari 或支援瀏覽器開啟終端顯示的本機網址；/characters.html 提供五個獨立靜態 GLB 模型的旋轉、縮放，WebGL2 優先，CPU 相容備援，最終靜態圖。此版本尚無即時全場景 3D、骨架與角色動畫。診所是原創 Blender 渲染畫面配合機位互動。居家場景以明確佔位呈現、人物圖片失敗時以文字代替；未核准參考圖不進入公開版本。
+
+## 開發與離線驗證
+```sh
+node --test tests/web/*.test.cjs
+python3 -m unittest discover -s tests
+python3 tests/web/assets_test.py
+python3 tests/web/characters_test.py
+python3 tools/build_offline_web.py /tmp/dialysis-trial.html
+python3 tools/build_character_viewer.py /tmp/dialysis-characters.html
+```
+現有 Blender 建模腳本位於 Art/Blender；原創 GLB/BLEND 和 PNG 位於 Web/assets。無 CDN、付費 API、帳號服務、GitHub Actions 或公開部署設定。
+
+公開開發快照只含已選入的非臨床程式、原創建模成果及安全界線，完整私有原型、參考圖、內部工作紀錄、未核准企劃不公開；未使用私人 Git 歷史。請勿將原型解讀為已通過醫療顧問、真機或正式美術驗收。人物、場景各自遵循 docs/ART_QUALITY_100.md，未達100分不結案。
+未附開源授權；保留權利，公開可見並不等於授權任意商用或再發布。

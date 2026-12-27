@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#29463e">
+<title>透析人生｜單人試玩</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;color:#283e35;background:#f4f1e9;font-size:16px;line-height:1.6;--muted:#657369;--ink:#283e35;--forest:#37624f;--line:#dedfd4;--paper:#fffefa;--sage:#e6ece2;--amber:#a87949}
+*{box-sizing:border-box}
+body{margin:0}
+[hidden]{display:none!important}
+button,select{font:inherit}
+button{cursor:pointer;border:1px solid #cbd1c5;background:var(--paper);color:var(--ink);padding:10px 14px;border-radius:10px;min-height:44px;font-weight:650;transition:background .15s,border-color .15s}
+button:hover:not(:disabled){background:#eef0e6;border-color:#8ca18b}
+button.primary,button[aria-pressed=true]{background:var(--forest);color:white;border-color:var(--forest)}
+button.primary:hover:not(:disabled),button[aria-pressed=true]:hover:not(:disabled){background:#294e3e}
+button:disabled{opacity:.48;cursor:not-allowed}
+button:focus-visible,select:focus-visible{outline:3px solid #b5834e;outline-offset:3px}
+header{padding:15px clamp(14px,4vw,48px);background:#29463e;color:#fff;display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;border-bottom:4px solid #ae9973}
+header h1{font-size:1.6rem;margin:0;font-weight:700;letter-spacing:.06em}
+header p{font-size:.85rem;margin:2px 0;color:#e2e7dc}
+.day{font-weight:650;border:1px solid #b6c9b87a;background:#ffffff10;padding:7px 14px;border-radius:8px;font-variant-numeric:tabular-nums;font-size:.9rem}
+.shell{max-width:1320px;margin:auto;padding:20px clamp(12px,3vw,36px)}
+.modes,.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.modes{padding:0 0 3px}
+.modes button{flex:1;max-width:235px}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:13px 0 17px}
+.metric{background:var(--paper);border:1px solid var(--line);border-radius:13px;padding:12px 14px;border-left:4px solid #99ae95;min-width:0}
+.metric:nth-child(2){border-left-color:#bfa37e}
+.metric:nth-child(3){border-left-color:#97a99b}
+.metric small{display:block;color:var(--muted);font-size:.83rem;line-height:1.35}
+.metric strong{font-size:1.5rem;font-weight:680;font-variant-numeric:tabular-nums}
+.layout{display:grid;grid-template-columns:minmax(0,1.48fr) minmax(320px,1fr);gap:16px;align-items:start}
+.panel{box-shadow:0 5px 20px #655f4f0a;background:var(--paper);border-radius:16px;border:1px solid var(--line);padding:19px;min-width:0}
+.scene{padding:0;overflow:hidden;background:#e8e9dd}
+.scene-head{padding:15px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--paper);border-bottom:1px solid #ddded1}
+.scene-head h2,h2{font-size:1.17rem;line-height:1.4;margin:0 0 6px;letter-spacing:.015em}
+.scene-head small{display:block;font-size:.82rem;color:var(--muted);line-height:1.4}
+.scene-head button{flex-shrink:0;font-size:.86rem}
+.scene canvas{cursor:pointer;display:block;width:100%;height:auto;aspect-ratio:920/640;touch-action:pan-y}
+.home-stage{margin:0;background:#eadfce}
+.home-placeholder{aspect-ratio:16/9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:linear-gradient(145deg,#f8f0da,#e0d8c8 50%,#c9d0bb);color:#3d5547;padding:24px;text-align:center}.home-placeholder span{font-weight:700;font-size:clamp(1.25rem,2.5vw,2rem)}.home-placeholder small{font-size:.85rem;color:#596653}
+.home-stage figcaption{padding:11px 16px 13px;color:#534837;font-size:.85rem;background:#f5eee1}
+.stations{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding:12px}
+.stations button{font-size:.875rem;padding:8px 4px;line-height:1.4;min-height:54px}
+.stations small{display:block;font-size:.75rem;font-weight:450}
+.team{background:var(--paper);border-top:1px solid #d8dccf;padding:14px 14px 16px}
+.team h3{margin:0 0 10px;font-size:.88rem;color:#56675b}
+.team-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.team-member{display:flex;flex-direction:column;align-items:stretch;gap:9px;padding:8px;border:1px solid var(--line);border-radius:12px;min-width:0;background:#f9f8f3;text-align:center}
+.team-member p,.profile p{margin:0;font-weight:650;line-height:1.4;font-size:.85rem}
+.team-member small,.profile small{display:block;color:#617167;font-size:.74rem;line-height:1.45;margin-top:3px}
+.avatar{display:grid;place-items:center;flex:0 0 46px;width:46px;height:46px;border:1px solid #b6b9a9;border-radius:50%;background-color:#e0e5d7;color:#32513e;font-weight:700;background-repeat:no-repeat;background-size:1120% auto}
+.avatar.chen{background-position:5.8% 29%;border-color:#b4abd5}
+.avatar.lin{background-position:40.4% 28.8%;border-color:#b0bdc5}
+.avatar.chang{background-position:75% 28.8%;border-color:#a5c2b8}
+.avatar.ming{background-position:9.2% 21.7%;border-color:#b6c7ce}
+.avatar.meiling{background-position:61% 44.8%;border-color:#d4b1ac}
+/* Render image is revealed only after a successful local decode; reference
+   portraits remain underneath the empty/failed-render state. */
+.character-art{position:relative;display:grid;place-items:center;overflow:hidden;border:1px solid #deded2;border-radius:9px;background:linear-gradient(160deg,#f3f0e7,#e6eade);min-width:0}
+.character-art .avatar{width:56px;height:56px}
+.character-render{width:100%;height:100%;position:absolute;inset:0;object-fit:contain;display:block}
+.team-member .character-art{width:100%;height:clamp(112px,13vw,178px)}
+.team-member .character-art .avatar{width:68px;height:68px}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:13px 0}
+label{display:block;font-weight:650;font-size:.86rem;min-width:0}
+select{width:100%;border:1px solid #c8d0c2;border-radius:8px;padding:10px 8px;background:#fff;color:var(--ink);min-height:44px;margin-top:4px}
+.profile{display:flex;align-items:center;gap:10px;padding:10px 12px;margin:0 0 13px;background:#f1f2eb;border:1px solid #e0e3d6;border-radius:11px;min-height:70px}
+.profile .avatar{flex-basis:48px;width:48px;height:48px}
+.profile .character-art{width:72px;height:96px;flex:0 0 72px}
+.profile .character-art .avatar{width:48px;height:48px}
+.section{margin:16px 0 0;padding-top:15px;border-top:1px solid #e2e3d8}
+.event{padding:11px 0;border-bottom:1px solid #e5e5db;display:flex;gap:8px;align-items:center;justify-content:space-between}
+.event p{margin:0;font-weight:650;font-size:.9rem}
+.event small{color:#607166;font-size:.8rem;line-height:1.6;display:block}
+.event button{font-size:.85rem;flex-shrink:0}
+.message{min-height:1.6em;color:#37624f;margin:11px 0 0;font-weight:600;font-size:.9rem}
+.disclaimer{font-size:.8rem;color:#616c62;margin:14px 0 0;max-width:1000px}
+.story{background:#f7f1e6;border-radius:12px;padding:14px;margin:10px 0 13px;border:1px solid #e8ddc9}
+.story p{margin:4px 0 10px}
+.story-choice{display:grid;grid-template-columns:1fr;gap:8px;margin:12px 0 5px}
+.story-choice button{text-align:left;max-width:none}
+.story-feedback{color:#425945;border-left:3px solid #a7ad8d;padding-left:10px;font-size:.9rem}
+.subtle{color:var(--muted);font-size:.87rem;margin:7px 0}
+#reset{background:transparent;font-weight:500;font-size:.82rem}
+footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:0 0 12px}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.team-member{padding:10px}}
+@media(max-width:540px){
+header{padding:12px 14px}
+header h1{font-size:1.35rem}.day{font-size:.8rem;padding:7px 9px}
+.shell{padding:12px}.metric{padding:10px 7px;border-left-width:3px}.metric strong{font-size:1.17rem}.metric small{font-size:.72rem}.metrics{gap:7px;margin:10px 0 12px}
+.panel{padding:14px}.scene{padding:0}.scene-head{padding:11px 12px}.scene-head h2{font-size:1.03rem}.scene-head small{font-size:.75rem}
+.team{padding:10px}.team-grid{gap:6px}.team-member{gap:7px;padding:5px}.team-member p{font-size:.77rem}.team-member small{font-size:.72rem}.team-member .character-art{height:112px}.team-member .character-art .avatar{width:48px;height:48px}
+.stations{gap:6px;padding:10px}.stations button{font-size:.8rem}.stations small{font-size:.71rem}
+.event{flex-wrap:wrap}.event button{margin-left:auto}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none}}
+</style>
+</head>
+<body>
+<header><div><h1>透析人生</h1><p>晨光照護中心 · 單人網頁試玩</p></div><div class="day" id="day"></div></header>
+<main class="shell">
+<div class="modes" aria-label="遊戲模式"><button data-mode="center" aria-pressed="true">中心經營</button><button data-mode="patient" aria-pressed="false">患者故事</button></div>
+<div class="metrics"><div class="metric"><small>虛構中心資金</small><strong id="credits"></strong></div><div class="metric"><small>物資數量</small><strong id="supplies"></strong></div><div class="metric"><small>今日完成事件</small><strong id="done"></strong></div></div>
+<div class="layout"><section class="panel scene" aria-labelledby="sceneTitle"><div class="scene-head"><div><h2 id="sceneTitle">晨光照護中心</h2><small id="sceneSubtitle">原創診所 · 虛構設備</small></div><button id="rotate" title="切換場景視角">切換視角</button></div>
+<figure id="homeStage" class="home-stage" hidden><div class="home-placeholder" role="img" aria-label="居家場景尚未完成"><span>小禾的日常</span><small>居家 3D 場景製作中</small></div><figcaption id="homeCaption">小禾的家，留一段時間給自己。</figcaption></figure>
+<canvas id="room" width="920" height="640" aria-label="四個照護機位的原創等角場景，使用下方機位按鈕選擇"></canvas><div class="stations" id="stations"></div>
+<div class="team" id="team"><h3>晨光照護團隊（虛構角色）</h3><div class="team-grid" id="teamGrid"></div></div></section>
+<section class="panel"><h2 id="modeTitle"></h2><div id="controls"></div><div class="section"><h2>今日照護協調</h2><div id="events"></div></div><div class="section actions"><button id="finish" class="primary">結算當日</button><button id="next">下一天</button></div><div role="status" aria-live="polite" id="message" class="message"></div></section></div>
+<footer><p class="disclaimer">娛樂作品，不構成醫療建議。所有人物、機位、設備與資源皆為虛構；照護由專業 NPC 處理。僅本機存檔。</p><button id="reset">重新開始</button></footer>
+</main>
+<script src="game.js"></script><script src="assets/clinic-views.js"></script><script src="ui.js"></script>
+</body>
+</html>
