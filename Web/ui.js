@@ -5,16 +5,18 @@ let restored = {state:G.initial(), actions:[], error:false};
 let saveStatus = "";
 try {
  const saved = localStorage.getItem(key);
- const backup = saved !== null ? localStorage.getItem(backupKey) : null;
- if (saved !== null) {
-  restored = G.restore(saved);
-  if (restored.error) {
+ if (saved !== null) restored = G.restore(saved);
+ if (saved === null || restored.error) {
+  const backup = localStorage.getItem(backupKey);
+  if (backup !== null || restored.error) {
    const previous = G.restore(backup);
    if (previous.error) {
     saveStatus = "目前與備份存檔都無法讀取，已開啟新遊戲。";
    } else {
     restored = previous;
-    saveStatus = "目前存檔損毀，已載入上一份備份。";
+    saveStatus = saved === null
+     ? "找不到目前存檔，已載入上一份備份。"
+     : "目前存檔損毀，已載入上一份備份。";
    }
   }
  }

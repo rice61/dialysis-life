@@ -143,8 +143,40 @@ test("corrupt primary loads the previous save and reset removes both copies", ()
   ids.reset.onclick();
   assert.equal(storage.has("dialysis-life-web-v1"),false);
   assert.equal(storage.has("dialysis-life-web-v1-backup"),false);
+  assert.match(ids.events.textContent,/尚未安排今日事件/);
 });
 
+
+test("missing primary restores the backup and continues the same visit", () => {
+  const {ids,storage} = ui(null,{backup:incomingSave});
+  assert.match(ids.events.textContent,/林小禾/);
+  assert.match(ids.saveStatus.textContent,/找不到目前存檔，已載入上一份備份/);
+  assert.equal(storage.has("dialysis-life-web-v1"),false);
+  assert.deepEqual(JSON.parse(storage.get("dialysis-life-web-v1-backup")),incomingSave);
+
+  click(ids.events,"聯繫專業人員");
+  const {state,actions,error} = Game.restore(storage.get("dialysis-life-web-v1"));
+  assert.equal(error,false);
+  assert.equal(state.events.length,1);
+  assert.equal(state.events[0].id,"D1-1");
+  assert.equal(state.events[0].patient,"P01");
+  assert.deepEqual(actions,[...incomingSave.actions,{type:"support",id:"D1-1"}]);
+});
+
+test("absence of both saves starts a clean game without a recovery message", () => {
+  const {ids,storage} = ui();
+  assert.match(ids.events.textContent,/尚未安排今日事件/);
+  assert.equal(ids.saveStatus.textContent,"");
+  assert.equal(storage.size,0);
+});
+
+test("valid primary takes precedence over a valid backup", () => {
+  const {ids,storage} = ui(originalSave,{backup:incomingSave});
+  assert.match(ids.events.textContent,/尚未安排今日事件/);
+  assert.equal(ids.saveStatus.textContent,"");
+  assert.deepEqual(JSON.parse(storage.get("dialysis-life-web-v1")),originalSave);
+  assert.deepEqual(JSON.parse(storage.get("dialysis-life-web-v1-backup")),incomingSave);
+});
 
 test("downloaded JSON can be imported into a separate session", async () => {
   const before = ui(incomingSave);
