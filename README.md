@@ -18,6 +18,7 @@ node --test tests/web/*.test.cjs
 python3 -m unittest discover -s tests
 python3 tests/web/assets_test.py
 python3 tests/web/characters_test.py
+node tests/web/clinic_baseline.cjs
 python3 tools/build_offline_web.py /tmp/dialysis-trial.html
 python3 tools/build_character_viewer.py /tmp/dialysis-characters.html
 ```
@@ -25,3 +26,5 @@ python3 tools/build_character_viewer.py /tmp/dialysis-characters.html
 
 公開開發快照只含已選入的非臨床程式、原創建模成果及安全界線，完整私有原型、參考圖、內部工作紀錄、未核准企劃不公開；未使用私人 Git 歷史。請勿將原型解讀為已通過醫療顧問、真機或正式美術驗收。人物、場景各自遵循 docs/ART_QUALITY_100.md，未達100分不結案。
 未附開源授權；保留權利，公開可見並不等於授權任意商用或再發布。
+
+診所效能測試使用 Linux 或其他本機 Node 執行環境中的模擬 Canvas 記憶體緩衝區，可比較 GLB 繪製單元及 CPU 光柵化時間。Safari 真機仍須另外驗收。
