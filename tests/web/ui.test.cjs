@@ -4,30 +4,38 @@ const test=require("node:test"), assert=require("node:assert/strict"),fs=require
 const root=path.resolve(__dirname,"../../Web");
 const Game=require(path.join(root,"game.js"));
 class Element {
-  constructor(tag){this.tagName=tag;this._text="";this.children=[];this.attributes={};this.dataset={};this.hidden=false;this.disabled=false}
-  set textContent(v){this._text=v;this.children=[]}
+  constructor(tag,doc){this.doc=doc;this.tagName=tag;this._text="";this.children=[];this.attributes={};this.dataset={};this.hidden=false;this.disabled=false}
+  set textContent(v){this.replaceChildren();this._text=v}
   get textContent(){return this._text+this.children.map(x=>x.textContent).join("")}
   append(...nodes){this.children.push(...nodes)}
-  replaceChildren(...nodes){this._text="";this.children=nodes}
+  replaceChildren(...nodes){
+    if(this.children.some(child=>find(child,x=>x===this.doc.activeElement)))this.doc.activeElement=this.doc.body;
+    this._text="";this.children=nodes;
+  }
+  focus(){if(!this.disabled&&!this.hidden)this.doc.activeElement=this}
   setAttribute(key,value){this.attributes[key]=String(value)}
   addEventListener(){}
 }
 function ui(existingSave, {backup, setItemError, invalidPrimary = false, confirmImport = true} = {}){
+  const doc={};
   const ids={};
-  for (let id of ["day","credits","supplies","done","stations","controls","modeTitle","events","finish","next","message","room","rotate","reset","exportSave","importSave","saveFile","saveStatus","homeStage","sceneTitle","sceneSubtitle","team","teamGrid"])ids[id]=new Element("div");
+  for (let id of ["day","credits","supplies","done","stations","controls","modeTitle","events","finish","next","message","room","rotate","reset","exportSave","importSave","saveFile","saveStatus","homeStage","sceneTitle","sceneSubtitle","team","teamGrid"])ids[id]=new Element(["finish","next","rotate","reset","exportSave","importSave"].includes(id)?"button":"div",doc);
   const gradient={addColorStop(){}};
   const canvasContext=new Proxy({createLinearGradient(){return gradient}},{get:(obj,key)=>obj[key]??(()=>{})});
   ids.room.getContext=()=>canvasContext;ids.room.width=920;ids.room.height=640;
-  const modes=["center","patient"].map(id=>{const b=new Element("button");b.dataset.mode=id;return b});
+  const modes=["center","patient"].map(id=>{const b=new Element("button",doc);b.dataset.mode=id;return b});
   const storage=new Map();if(existingSave)storage.set("dialysis-life-web-v1",JSON.stringify(existingSave));
   if (invalidPrimary) storage.set("dialysis-life-web-v1", "{broken");
   if (backup) storage.set("dialysis-life-web-v1-backup", JSON.stringify(backup));
   const fakeImage=class{constructor(){this.complete=false;this.naturalWidth=0}};
   const downloads = [];
   const blobs = new Map();
-  const body = new Element("body");
+  const body = new Element("body",doc);
+  doc.body=body;doc.activeElement=body;
+  // Mirror the actual control order; hidden subtrees and disabled controls are skipped.
+  body.append(...modes,ids.rotate,ids.stations,ids.controls,ids.events,ids.finish,ids.next,ids.exportSave,ids.importSave,ids.reset);
   const createElement = tag => {
-    const element = new Element(tag);
+    const element = new Element(tag,doc);
     if (tag === "a") {
       element.click = () => downloads.push({name:element.download, blob:blobs.get(element.href)});
       element.remove = () => { body.children = body.children.filter(child=>child!==element); };
@@ -37,9 +45,9 @@ function ui(existingSave, {backup, setItemError, invalidPrimary = false, confirm
   const context=vm.createContext({DialysisGame:Game,Blob,URL:{
     createObjectURL:blob=>{blobs.set("blob:test",blob);return "blob:test"},
     revokeObjectURL:key=>blobs.delete(key)
-  },setTimeout:fn=>fn(),document:{body,getElementById:key=>ids[key],querySelectorAll:()=>modes,createElement},localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>{if(setItemError===k)throw Error("QuotaExceededError");storage.set(k,v)},removeItem:k=>storage.delete(k)},window:{DL_CLINIC_VIEWS:[]},Image:fakeImage,confirm:()=>confirmImport});
+  },setTimeout:fn=>fn(),document:Object.assign(doc,{getElementById:key=>ids[key],querySelectorAll:()=>modes,createElement}),localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>{if(setItemError===k)throw Error("QuotaExceededError");storage.set(k,v)},removeItem:k=>storage.delete(k)},window:{DL_CLINIC_VIEWS:[]},Image:fakeImage,confirm:()=>confirmImport});
   vm.runInContext(fs.readFileSync(path.join(root,"ui.js"),"utf8"),context);
-  return {ids,modes,context,storage,downloads};
+  return {ids,modes,context,storage,downloads,doc};
 }
 function find(element,predicate){
   if(predicate(element))return element;
@@ -190,4 +198,69 @@ test("downloaded JSON can be imported into a separate session", async () => {
   assert.deepEqual(JSON.parse(after.storage.get("dialysis-life-web-v1")),incomingSave);
   assert.equal(after.ids.credits.textContent,before.ids.credits.textContent);
   assert.equal(after.ids.events.textContent,before.ids.events.textContent);
+});
+
+// Simulated native keyboard traversal. No real browser/CSS/device certification.
+function tab(doc,reverse=false){
+  const order=[];
+  function walk(el){
+    if(el.hidden)return;
+    if(["button","select"].includes(el.tagName)&&!el.disabled)order.push(el);
+    el.children.forEach(walk);
+  }
+  walk(doc.body);
+  const i=order.indexOf(doc.activeElement);
+  const n=i<0?(reverse?order.length-1:0):(i+(reverse?-1:1)+order.length)%order.length;
+  order[n].focus();return order[n];
+}
+function enter(doc){
+  const b=doc.activeElement;
+  assert.equal(b.tagName,"button");assert.equal(b.disabled,false);
+  b.onclick({detail:0});
+}
+function focused(doc,label){
+  assert.notEqual(doc.activeElement,doc.body,"focus fell back to body");
+  assert.equal(doc.activeElement.textContent,label);
+  assert.equal(doc.activeElement.disabled,false);
+}
+test("keyboard patient flow retains semantic focus through next day",()=>{
+  const {doc,ids,modes,storage}=ui();
+  assert.equal(doc.activeElement,doc.body);
+  tab(doc);assert.equal(tab(doc),modes[1]);enter(doc);
+  tab(doc);focused(doc,"聽一首喜歡的歌");
+  tab(doc);tab(doc);focused(doc,"安靜地休息一下");enter(doc);
+  focused(doc,"安靜地休息一下");
+  tab(doc,true);focused(doc,"和朋友聊聊天");tab(doc);tab(doc);
+  focused(doc,"前往照護中心");enter(doc);
+  focused(doc,"聯繫專業人員");enter(doc);
+  focused(doc,"查看專業回覆");enter(doc);
+  focused(doc,"完成記錄");enter(doc);
+  assert.equal(doc.activeElement,ids.finish);enter(doc);
+  assert.equal(doc.activeElement,ids.next);enter(doc);
+  focused(doc,"聽一首喜歡的歌");
+  const {state,error}=Game.restore(storage.get("dialysis-life-web-v1"));
+  assert.equal(error,false);assert.equal(state.day,2);
+});
+test("keyboard event focus uses the same stable event even with duplicate labels",()=>{
+  const save={v:1,actions:[
+    {type:"assign",station:0,patient:"P01",staff:"N01"},
+    {type:"assign",station:1,patient:"P02",staff:"N02"}
+  ]};
+  const {doc,ids}=ui(save);
+  const action=(index)=>ids.events.children[index].children[1];
+  action(1).focus();enter(doc);assert.equal(doc.activeElement,action(1));
+  focused(doc,"查看專業回覆");enter(doc);assert.equal(doc.activeElement,action(1));
+  enter(doc);assert.equal(doc.activeElement,action(0));focused(doc,"聯繫專業人員");
+  enter(doc);enter(doc);enter(doc);assert.equal(doc.activeElement,ids.finish);
+});
+test("keyboard station and buy focus survive redraw; pointer does not jump to a different control",()=>{
+  const {doc,ids,storage}=ui();
+  const station=ids.stations.children[2];station.focus();enter(doc);
+  assert.equal(doc.activeElement,ids.stations.children[2]);
+  const buy=find(ids.controls,e=>e.tagName==="button"&&e.textContent==="補充 5 份物資");
+  buy.focus();enter(doc);focused(doc,"補充 5 份物資");
+  const assign=find(ids.controls,e=>e.tagName==="button"&&e.textContent==="安排機位 3");
+  assign.focus();assign.onclick({detail:1});
+  assert.notEqual(doc.activeElement,ids.events.children[0].children[1]);
+  assert.equal(Game.restore(storage.get("dialysis-life-web-v1")).state.events[0].station,2);
 });

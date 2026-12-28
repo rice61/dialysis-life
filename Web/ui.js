@@ -56,7 +56,25 @@ function persistSave(nextActions, previousActions) {
  localStorage.setItem(backupKey, G.encodeSave(previousActions));
  localStorage.setItem(key, G.encodeSave(nextActions));
 }
-function perform(action) {
+// Stable semantic targets are rebuilt together with the controls. Only keyboard/
+// assistive activation requests focus; pointer input never triggers a scroll jump.
+const focusTargets = new Map();
+const keyboardActivation = event => event?.detail === 0;
+function actionFocus(action) {
+ const pending = G.active(s).filter(e => s.mode === "center" || e.patient === "P01");
+ const eventKey = id => "event:" + id;
+ switch (action.type) {
+  case "story": return ["story:" + action.choice];
+  case "visit": case "assign": return [eventKey(s.events[s.events.length-1].id)];
+  case "support": case "npc": return [eventKey(action.id)];
+  case "close": return ["finish", ...pending.map(e=>eventKey(e.id))];
+  case "buy": return ["buy"];
+  case "finish": return ["next", "mode:" + s.mode];
+  case "next": return [s.mode === "patient" ? "story:music" : "assign"];
+  default: return [];
+ }
+}
+function perform(action, event) {
  try {
   if (actions.length >= G.maxSaveActions) throw Error("存檔已達操作筆數上限，請先匯出存檔。");
   const nextState = G.step(s, action);
@@ -69,7 +87,7 @@ function perform(action) {
   }
   s = nextState;
   actions = nextActions;
-  render();
+  render(keyboardActivation(event) ? actionFocus(action) : []);
  } catch (error) {
   $("message").textContent = error.message;
  }
@@ -121,7 +139,7 @@ async function importSave() {
   $("importSave").disabled = false;
  }
 }
-function button(label,fn,cls){let b=document.createElement("button");b.textContent=label;b.onclick=fn;if(cls)b.className=cls;return b}
+function button(label,fn,cls,focusKey){let b=document.createElement("button");b.textContent=label;b.onclick=fn;if(cls)b.className=cls;if(focusKey)focusTargets.set(focusKey,b);return b}
 function text(tag,value,cls){let e=document.createElement(tag);e.textContent=value;if(cls)e.className=cls;return e}
 function select(label,options,value,change){let l=text("label",label),e=document.createElement("select");options.forEach(([v,t])=>{let o=document.createElement("option");o.value=v;o.textContent=t;e.append(o)});e.value=value;e.onchange=()=>change(e.value);l.append(e);return l}
 // Original local model renders; use a text initial when a render cannot load.
@@ -153,11 +171,12 @@ function updateTeam(){
   card.append(avatar(person),info);g.append(card);
  }
 }
-function render(){
+function render(focusKeys=[]){
+ focusTargets.clear();
  $("day").textContent="第 "+s.day+" / 7 日"+(s.ended?" · 已結算":"");
  $("credits").textContent=s.credits.toLocaleString("zh-TW");$("supplies").textContent=s.supplies;
  $("done").textContent=s.events.filter(x=>x.status==="closed").length+" 件";
- document.querySelectorAll("[data-mode]").forEach(b=>{b.setAttribute("aria-pressed",b.dataset.mode===s.mode);b.disabled=s.started&&!s.ended});
+ document.querySelectorAll("[data-mode]").forEach(b=>{b.setAttribute("aria-pressed",b.dataset.mode===s.mode);b.disabled=s.started&&!s.ended;focusTargets.set("mode:"+b.dataset.mode,b)});
  const isHome=s.mode==="patient"&&!s.started;
  if(s.mode==="patient")selected=0;
  $("homeStage").hidden=!isHome;$("room").hidden=isHome;$("rotate").hidden=isHome;$("stations").hidden=isHome;$("team").hidden=s.mode==="patient";
@@ -165,7 +184,7 @@ function render(){
  $("sceneSubtitle").textContent=isHome?"日常故事":"原創診所 · 虛構設備";
  let stations=$("stations");stations.replaceChildren();
  for(let i=0;i<4;i++){
-  let e=G.active(s).find(x=>x.station===i);let b=button("機位 "+(i+1),()=>{selected=i;render()});
+  let e=G.active(s).find(x=>x.station===i);let b=button("機位 "+(i+1),event=>{selected=i;render(keyboardActivation(event)?["station:"+i]:[])},null,"station:"+i);
   b.setAttribute("aria-pressed",i===selected);b.disabled=s.mode==="patient"&&i!==0;
   b.append(text("small",e?"使用中":s.counts[i]>=2?"滿班":"可安排"));stations.append(b)
  }
@@ -177,16 +196,16 @@ function render(){
   fields.className="field-row";pv.className="profile";
   fields.append(select("患者",G.roster.map((id,i)=>[id,names[i]]),patient,v=>{patient=v;profile(pv,cast[G.roster.indexOf(v)])}),select("工作人員",team.slice(0,2).map(x=>[x.id,x.name]),staff,v=>staff=v));
   profile(pv,cast[G.roster.indexOf(patient)]);c.append(fields,pv);
-  let a=document.createElement("div");a.className="actions";let b=button("安排機位 "+(selected+1),()=>perform({type:"assign",station:selected,patient,staff}),"primary");
-  b.disabled=s.ended;a.append(b);b=button("補充 5 份物資",()=>perform({type:"buy",count:5}));b.disabled=s.ended;a.append(b);c.append(a)
+  let a=document.createElement("div");a.className="actions";let b=button("安排機位 "+(selected+1),event=>perform({type:"assign",station:selected,patient,staff},event),"primary","assign");
+  b.disabled=s.ended;a.append(b);b=button("補充 5 份物資",event=>perform({type:"buy",count:5},event),null,"buy");b.disabled=s.ended;a.append(b);c.append(a)
  }else{
   let box=document.createElement("div");box.className="story";
   box.append(text("p",storyPrompts[s.day-1]),text("p","今天，你想如何陪伴自己？","subtle"));
   const choices=document.createElement("div");choices.className="story-choice";
-  for(let [v,t] of Object.entries(storyNames)){let b=button(t,()=>perform({type:"story",choice:v}));b.disabled=s.started||s.ended;b.setAttribute("aria-pressed",s.story===v);choices.append(b)}
+  for(let [v,t] of Object.entries(storyNames)){let b=button(t,event=>perform({type:"story",choice:v},event),null,"story:"+v);b.disabled=s.started||s.ended;b.setAttribute("aria-pressed",s.story===v);choices.append(b)}
   box.append(choices);
   if(s.story)box.append(text("p",storyResponses[s.story],"story-feedback"));
-  c.append(box);let b=button("前往照護中心",()=>perform({type:"visit"}),"primary");b.disabled=s.started||s.ended;c.append(b)
+  c.append(box);let b=button("前往照護中心",event=>perform({type:"visit"},event),"primary","visit");b.disabled=s.started||s.ended;c.append(b)
  }
  let ev=$("events");ev.replaceChildren();let list=s.events.filter(e=>s.mode==="center"||e.patient==="P01");
  if(!list.length)ev.append(text("p","尚未安排今日事件。","subtle"));
@@ -196,9 +215,14 @@ function render(){
   if(e.status==="resolved"||e.status==="closed")d.append(text("small","林醫師與照護團隊已在故事中接手。"));
   row.append(d);
   let next={waiting:["聯繫專業人員","support"],referred:["查看專業回覆","npc"],resolved:["完成記錄","close"]}[e.status];
-  if(next)row.append(button(next[0],()=>perform({type:next[1],id:e.id}),"primary"));ev.append(row)
+  if(next)row.append(button(next[0],event=>perform({type:next[1],id:e.id},event),"primary","event:"+e.id));ev.append(row)
  }
  $("finish").disabled=s.ended||!s.started||G.active(s).length>0;$("next").disabled=!s.ended||s.day>=7;draw();
+ focusTargets.set("finish",$("finish"));focusTargets.set("next",$("next"));
+ for(const focusKey of focusKeys){
+  const target=focusTargets.get(focusKey);
+  if(target&&!target.disabled&&!target.hidden){target.focus();break}
+ }
 }
 const canvas=$("room"),ctx=canvas.getContext("2d");
 function drawGraybox(){
@@ -243,7 +267,7 @@ function draw(){
 }
 canvas.addEventListener("click",e=>{if(s.mode==="patient")return;let v=visualViews[camera];if(!v)return;let r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*canvas.width,y=(e.clientY-r.top)/r.height*canvas.height;let i=v.anchors.findIndex(([u,w])=>Math.hypot(u*canvas.width-x,w*canvas.height-y)<40);if(i>=0){selected=i;render()}});
 document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>perform({type:"mode",mode:b.dataset.mode}));
-$("rotate").onclick=()=>{camera=1-camera;draw()};$("finish").onclick=()=>perform({type:"finish"});$("next").onclick=()=>perform({type:"next"});
+$("rotate").onclick=()=>{camera=1-camera;draw()};$("finish").onclick=event=>perform({type:"finish"},event);$("next").onclick=event=>perform({type:"next"},event);
 $("exportSave").onclick = exportSave;
 $("importSave").onclick = () => $("saveFile").click();
 $("saveFile").onchange = importSave;
